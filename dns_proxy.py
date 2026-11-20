@@ -23,15 +23,19 @@ PROGRAM_DIR = os.path.dirname(os.path.abspath(__file__))
 class DnsProxyApp:
     def __init__(self, config):
         self.config = config
-        ad_list = DomainList.from_file(config.ad_list_file)
-        sanction_list = DomainList.from_file(config.sanction_list_file)
+        ad_list, sanction_list = self.load_lists()
         self.resolver = Resolver(config, ad_list, sanction_list, DnsCache(), self.query_upstream)
         self.stats = Stats()
         # Control commands (bonus part). They are matched case-insensitively
         # and are never processed as domain names.
         self.commands = {
             "stats": self.cmd_stats,
+            "reload": self.cmd_reload,
         }
+
+    def load_lists(self):
+        return (DomainList.from_file(self.config.ad_list_file),
+                DomainList.from_file(self.config.sanction_list_file))
 
     def query_upstream(self, domain):
         cfg = self.config
@@ -42,6 +46,17 @@ class DnsProxyApp:
     def cmd_stats(self):
         """B1: request statistics split by decision."""
         print(self.stats.format())
+
+    def cmd_reload(self):
+        """B2: re-read both list files from disk without restarting."""
+        try:
+            ad_list, sanction_list = self.load_lists()
+        except ListFileError as exc:
+            print("Reload failed: {} (previous lists are kept)".format(exc))
+            return
+        self.resolver.ad_list = ad_list
+        self.resolver.sanction_list = sanction_list
+        print("Lists reloaded.")
 
     # ---------------------------------------------------------------- loop
     def handle_line(self, line):
