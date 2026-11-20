@@ -49,6 +49,18 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(cfg.local_ttl, 60)
         self.assertTrue(cfg.cache_enabled)
 
+    def test_bonus_keys(self):
+        self.write(VALID)
+        cfg = load_config(self.path)
+        self.assertIsNone(cfg.cache_max_entries)
+        self.assertEqual(cfg.log_file, os.path.join(self.tmp.name, "log.txt"))
+        self.write(VALID + "cache_max_entries=2\n")
+        self.assertEqual(load_config(self.path).cache_max_entries, 2)
+        for bad in ["0", "-3", "two"]:
+            self.write(VALID + "cache_max_entries={}\n".format(bad))
+            with self.assertRaises(ConfigError, msg=bad):
+                load_config(self.path)
+
     def test_missing_file(self):
         with self.assertRaises(ConfigError):
             load_config(self.path)

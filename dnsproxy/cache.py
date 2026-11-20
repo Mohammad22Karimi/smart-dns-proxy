@@ -6,6 +6,9 @@
 * remaining = TTL - whole seconds elapsed since storing. An entry is valid
   while remaining >= 1; otherwise it is expired, is never used, and the next
   request goes to Upstream again and replaces it.
+* Bonus B5: with a capacity (cache_max_entries), inserting a new entry into a
+  full cache first drops expired entries and, if it is still full, evicts the
+  oldest inserted entry (FIFO).
 """
 
 import time
@@ -23,9 +26,11 @@ class CacheEntry:
 
 
 class DnsCache:
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, max_entries=None, clock=time.monotonic):
+        """*max_entries* None means unlimited (the mandatory behaviour)."""
         self._clock = clock
-        self._entries = {}
+        self._max_entries = max_entries
+        self._entries = {}  # dicts keep insertion order -> FIFO order
 
     def __len__(self):
         return len(self._entries)
@@ -62,5 +67,12 @@ class DnsCache:
         """Store an OK answer. Answers with TTL <= 0 are not cached."""
         if ttl <= 0:
             return False
+        # A replaced entry counts as newly inserted, so it moves to the end.
+        self._entries.pop(name, None)
+        if self._max_entries is not None and len(self._entries) >= self._max_entries:
+            self.purge_expired()
+            while len(self._entries) >= self._max_entries:
+                oldest = next(iter(self._entries))
+                del self._entries[oldest]
         self._entries[name] = CacheEntry(ip, ttl, self._clock())
         return True

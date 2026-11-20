@@ -8,6 +8,7 @@ program prints as "Config error: ..." before stopping.
 import os
 import re
 from dataclasses import dataclass
+from typing import Optional
 
 CONFIG_FILE_NAME = "config.txt"
 
@@ -32,6 +33,7 @@ class Config:
     sanction_list_file: str
     cache_enabled: bool
     log_file: str = "log.txt"
+    cache_max_entries: Optional[int] = None
 
 
 # ---------------------------------------------------------------- validators
@@ -66,6 +68,12 @@ def _parse_non_negative_int(key, value):
     return int(value)
 
 
+def _parse_positive_int(key, value):
+    if not _INTEGER.match(value) or int(value) < 1:
+        raise ConfigError("{} must be a positive integer (got '{}')".format(key, value))
+    return int(value)
+
+
 def _parse_bool(key, value):
     lowered = value.lower()
     if lowered not in ("true", "false"):
@@ -92,6 +100,7 @@ SCHEMA = {
     "sanction_list_file": (_parse_path, _REQUIRED),
     "cache_enabled": (_parse_bool, True),
     "log_file": (_parse_path, "log.txt"),                 # bonus B4
+    "cache_max_entries": (_parse_positive_int, None),     # bonus B5 (None = unlimited)
 }
 
 

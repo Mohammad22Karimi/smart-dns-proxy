@@ -49,6 +49,24 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(self.cache.entries(), [("normal.example.net", "198.51.100.7", 3)])
         self.assertEqual(len(self.cache), 1)
 
+    def test_fifo_capacity_spec_example(self):
+        cache = DnsCache(max_entries=2, clock=self.clock)
+        for name in ["site1.example.net", "site2.example.net", "site3.example.net"]:
+            cache.put(name, "198.51.100.7", 30)
+            self.clock.now += 1
+        self.assertIsNone(cache.get("site1.example.net"))
+        self.assertEqual([e[0] for e in cache.entries()], ["site2.example.net", "site3.example.net"])
+        cache.put("site1.example.net", "198.51.100.7", 30)
+        self.assertEqual([e[0] for e in cache.entries()], ["site3.example.net", "site1.example.net"])
+
+    def test_capacity_prefers_dropping_expired(self):
+        cache = DnsCache(max_entries=2, clock=self.clock)
+        cache.put("long.example.net", "198.51.100.7", 100)
+        cache.put("short.example.net", "198.51.100.7", 1)
+        self.clock.now += 2
+        cache.put("new.example.net", "198.51.100.7", 100)
+        self.assertEqual([e[0] for e in cache.entries()], ["long.example.net", "new.example.net"])
+
 
 if __name__ == "__main__":
     unittest.main()

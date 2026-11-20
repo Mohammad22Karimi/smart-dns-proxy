@@ -12,3 +12,5 @@ cache_enabled=true
 # ---- bonus options (all optional) ----
 # B4: request log file
 log_file=log.txt
+# B5: maximum number of cache entries (remove the # to enable; FIFO eviction)
+# cache_max_entries=100

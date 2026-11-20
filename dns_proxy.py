@@ -25,7 +25,7 @@ class DnsProxyApp:
     def __init__(self, config):
         self.config = config
         ad_list, sanction_list = self.load_lists()
-        self.cache = DnsCache()
+        self.cache = DnsCache(max_entries=config.cache_max_entries)
         self.resolver = Resolver(config, ad_list, sanction_list, self.cache, self.query_upstream)
         self.stats = Stats()
         self.request_log = RequestLog(config.log_file)
