@@ -1,0 +1,44 @@
+import unittest
+
+from dnsproxy.cache import DnsCache
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class CacheTests(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.cache = DnsCache(clock=self.clock)
+
+    def test_hit_with_remaining_ttl(self):
+        self.cache.put("normal.example.net", "198.51.100.7", 5)
+        self.clock.now += 2.3
+        self.assertEqual(self.cache.get("normal.example.net"), ("198.51.100.7", 3))
+
+    def test_expiry(self):
+        self.cache.put("normal.example.net", "198.51.100.7", 5)
+        self.clock.now += 4.9
+        self.assertEqual(self.cache.get("normal.example.net"), ("198.51.100.7", 1))
+        self.clock.now += 0.2  # 5.1 s elapsed -> remaining 0 -> expired
+        self.assertIsNone(self.cache.get("normal.example.net"))
+        self.assertEqual(len(self.cache), 0)
+
+    def test_zero_ttl_not_cached(self):
+        self.assertFalse(self.cache.put("a.example.net", "198.51.100.7", 0))
+        self.assertIsNone(self.cache.get("a.example.net"))
+
+    def test_replace_entry(self):
+        self.cache.put("a.example.net", "198.51.100.7", 5)
+        self.clock.now += 10
+        self.cache.put("a.example.net", "198.51.100.8", 5)
+        self.assertEqual(self.cache.get("a.example.net"), ("198.51.100.8", 5))
+
+
+if __name__ == "__main__":
+    unittest.main()
