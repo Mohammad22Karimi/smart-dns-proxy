@@ -31,6 +31,7 @@ class Config:
     ad_list_file: str
     sanction_list_file: str
     cache_enabled: bool
+    log_file: str = "log.txt"
 
 
 # ---------------------------------------------------------------- validators
@@ -90,6 +91,7 @@ SCHEMA = {
     "ad_list_file": (_parse_path, _REQUIRED),
     "sanction_list_file": (_parse_path, _REQUIRED),
     "cache_enabled": (_parse_bool, True),
+    "log_file": (_parse_path, "log.txt"),                 # bonus B4
 }
 
 
@@ -124,7 +126,7 @@ def read_key_values(path):
 def load_config(path):
     """Load and validate the configuration file at *path*.
 
-    Relative list-file paths are resolved against the folder of config.txt,
+    Relative file paths are resolved against the folder of config.txt,
     so the program works no matter which directory it is started from.
     """
     raw = read_key_values(path)
@@ -143,7 +145,7 @@ def load_config(path):
         else:
             parsed[key] = default
 
-    for key in ("ad_list_file", "sanction_list_file"):
+    for key in ("ad_list_file", "sanction_list_file", "log_file"):
         if not os.path.isabs(parsed[key]):
             parsed[key] = os.path.join(base_dir, parsed[key])
 

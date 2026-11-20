@@ -12,6 +12,7 @@ import sys
 from dnsproxy.cache import DnsCache
 from dnsproxy.config import CONFIG_FILE_NAME, ConfigError, load_config
 from dnsproxy.domain_list import DomainList, ListFileError
+from dnsproxy.request_log import RequestLog
 from dnsproxy.resolver import Resolver, format_result
 from dnsproxy.stats import Stats
 from dnsproxy.upstream import query_text_upstream
@@ -27,6 +28,7 @@ class DnsProxyApp:
         self.cache = DnsCache()
         self.resolver = Resolver(config, ad_list, sanction_list, self.cache, self.query_upstream)
         self.stats = Stats()
+        self.request_log = RequestLog(config.log_file)
         # Control commands (bonus part). They are matched case-insensitively
         # and are never processed as domain names.
         self.commands = {
@@ -83,6 +85,7 @@ class DnsProxyApp:
             return True
         result = self.resolver.resolve(text)
         self.stats.record(result)
+        self.request_log.write(result)
         print(format_result(result))
         print()
         return True

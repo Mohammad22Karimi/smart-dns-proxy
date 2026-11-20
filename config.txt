@@ -8,3 +8,7 @@ local_ttl=60
 ad_list_file=ad_list.txt
 sanction_list_file=sanction_list.txt
 cache_enabled=true
+
+# ---- bonus options (all optional) ----
+# B4: request log file
+log_file=log.txt
