@@ -98,12 +98,16 @@ class DnsProxyApp:
         while True:
             try:
                 line = input(PROMPT)
+                if not self.handle_line(line):
+                    return
             except (EOFError, KeyboardInterrupt):
+                # Ctrl+D / Ctrl+Z or Ctrl+C: leave as politely as with "exit".
                 print()
                 print("Bye.")
                 return
-            if not self.handle_line(line):
-                return
+            except Exception as exc:  # last line of defence: never crash (M8)
+                print("Error: {}".format(exc))
+                print()
 
 
 def main():
