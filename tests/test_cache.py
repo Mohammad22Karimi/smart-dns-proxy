@@ -39,6 +39,16 @@ class CacheTests(unittest.TestCase):
         self.cache.put("a.example.net", "198.51.100.8", 5)
         self.assertEqual(self.cache.get("a.example.net"), ("198.51.100.8", 5))
 
+    def test_entries_lists_valid_and_purges_expired(self):
+        self.cache.put("old.example.net", "198.51.100.7", 2)
+        self.cache.put("normal.example.net", "198.51.100.7", 5)
+        self.clock.now += 1
+        self.assertEqual(self.cache.entries(), [("old.example.net", "198.51.100.7", 1),
+                                                ("normal.example.net", "198.51.100.7", 4)])
+        self.clock.now += 1
+        self.assertEqual(self.cache.entries(), [("normal.example.net", "198.51.100.7", 3)])
+        self.assertEqual(len(self.cache), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

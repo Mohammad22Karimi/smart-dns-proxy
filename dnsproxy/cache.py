@@ -41,6 +41,23 @@ class DnsCache:
             return None
         return entry.ip, remaining
 
+    def purge_expired(self):
+        """Remove every expired entry; return how many were removed."""
+        now = self._clock()
+        expired = [name for name, e in self._entries.items() if e.remaining(now) < 1]
+        for name in expired:
+            del self._entries[name]
+        return len(expired)
+
+    def entries(self):
+        """Valid entries as (name, ip, remaining) in insertion order (bonus B3).
+
+        Expired entries are cleaned up first, so they are never listed.
+        """
+        self.purge_expired()
+        now = self._clock()
+        return [(name, e.ip, e.remaining(now)) for name, e in self._entries.items()]
+
     def put(self, name, ip, ttl):
         """Store an OK answer. Answers with TTL <= 0 are not cached."""
         if ttl <= 0:

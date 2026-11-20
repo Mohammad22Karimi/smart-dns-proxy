@@ -24,13 +24,15 @@ class DnsProxyApp:
     def __init__(self, config):
         self.config = config
         ad_list, sanction_list = self.load_lists()
-        self.resolver = Resolver(config, ad_list, sanction_list, DnsCache(), self.query_upstream)
+        self.cache = DnsCache()
+        self.resolver = Resolver(config, ad_list, sanction_list, self.cache, self.query_upstream)
         self.stats = Stats()
         # Control commands (bonus part). They are matched case-insensitively
         # and are never processed as domain names.
         self.commands = {
             "stats": self.cmd_stats,
             "reload": self.cmd_reload,
+            "cache": self.cmd_cache,
         }
 
     def load_lists(self):
@@ -57,6 +59,15 @@ class DnsProxyApp:
         self.resolver.ad_list = ad_list
         self.resolver.sanction_list = sanction_list
         print("Lists reloaded.")
+
+    def cmd_cache(self):
+        """B3: show valid cache entries (expired ones are removed first)."""
+        entries = self.cache.entries()
+        if not entries:
+            print("Cache is empty.")
+            return
+        for name, ip, remaining in entries:
+            print("{} | {} | {}".format(name, ip, remaining))
 
     # ---------------------------------------------------------------- loop
     def handle_line(self, line):
