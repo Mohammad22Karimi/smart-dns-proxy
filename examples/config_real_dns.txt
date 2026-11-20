@@ -1,0 +1,14 @@
+# Example configuration for bonus B6 (real DNS through 8.8.8.8).
+# Copy this file over config.txt (keep a backup of the original) and run
+# dns_proxy.py; the Upstream mock is not needed in this mode.
+upstream_ip=8.8.8.8
+upstream_port=53
+upstream_timeout_sec=2
+sinkhole_ip=0.0.0.0
+proxy_ip=192.0.2.10
+local_ttl=60
+ad_list_file=ad_list.txt
+sanction_list_file=sanction_list.txt
+cache_enabled=true
+log_file=log.txt
+real_dns_enabled=true

@@ -11,6 +11,7 @@ import sys
 
 from dnsproxy.cache import DnsCache
 from dnsproxy.config import CONFIG_FILE_NAME, ConfigError, load_config
+from dnsproxy.dns_wire import query_real_dns
 from dnsproxy.domain_list import DomainList, ListFileError
 from dnsproxy.request_log import RequestLog
 from dnsproxy.resolver import Resolver, format_result
@@ -42,9 +43,10 @@ class DnsProxyApp:
                 DomainList.from_file(self.config.sanction_list_file))
 
     def query_upstream(self, domain):
+        """Step 7 of Figure 1: text protocol to the mock, or real DNS (B6)."""
         cfg = self.config
-        return query_text_upstream(domain, cfg.upstream_ip, cfg.upstream_port,
-                                   cfg.upstream_timeout_sec)
+        query = query_real_dns if cfg.real_dns_enabled else query_text_upstream
+        return query(domain, cfg.upstream_ip, cfg.upstream_port, cfg.upstream_timeout_sec)
 
     # ------------------------------------------------------------ commands
     def cmd_stats(self):

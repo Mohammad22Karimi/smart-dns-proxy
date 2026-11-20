@@ -34,6 +34,7 @@ class Config:
     cache_enabled: bool
     log_file: str = "log.txt"
     cache_max_entries: Optional[int] = None
+    real_dns_enabled: bool = False
 
 
 # ---------------------------------------------------------------- validators
@@ -101,6 +102,7 @@ SCHEMA = {
     "cache_enabled": (_parse_bool, True),
     "log_file": (_parse_path, "log.txt"),                 # bonus B4
     "cache_max_entries": (_parse_positive_int, None),     # bonus B5 (None = unlimited)
+    "real_dns_enabled": (_parse_bool, False),             # bonus B6
 }
 
 

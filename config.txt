@@ -14,3 +14,6 @@ cache_enabled=true
 log_file=log.txt
 # B5: maximum number of cache entries (remove the # to enable; FIFO eviction)
 # cache_max_entries=100
+# B6: real DNS (binary packets). To use it set real_dns_enabled=true and
+#     upstream_ip=8.8.8.8 (or 1.1.1.1), upstream_port=53
+real_dns_enabled=false

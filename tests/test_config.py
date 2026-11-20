@@ -53,9 +53,12 @@ class ConfigTests(unittest.TestCase):
         self.write(VALID)
         cfg = load_config(self.path)
         self.assertIsNone(cfg.cache_max_entries)
+        self.assertFalse(cfg.real_dns_enabled)
         self.assertEqual(cfg.log_file, os.path.join(self.tmp.name, "log.txt"))
         self.write(VALID + "cache_max_entries=2\n")
         self.assertEqual(load_config(self.path).cache_max_entries, 2)
+        self.write(VALID + "real_dns_enabled=true\n")
+        self.assertTrue(load_config(self.path).real_dns_enabled)
         for bad in ["0", "-3", "two"]:
             self.write(VALID + "cache_max_entries={}\n".format(bad))
             with self.assertRaises(ConfigError, msg=bad):
