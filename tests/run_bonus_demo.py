@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""End-to-end demo and check of bonus features B1-B5 (spec section 9.3).
+
+Runs the real programs like run_acceptance.py does and writes the console
+transcript, the produced log.txt and a PASS/FAIL summary to bonus_results.txt.
+B6 needs real Internet access (8.8.8.8:53); see README for how to try it.
+
+Usage (from the project folder; port 5354 must be free):
+    python tests/run_bonus_demo.py
+"""
+
+import os
+import re
+import shutil
+import sys
+import time
+
+from run_acceptance import PROJECT_DIR, Checker, Session, header, prepare_workdir
+
+LOG_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \| [^|]+ \| [A-Z_]+ \| [A-Z_]+ \| [^|]+ \| \S+$")
+
+
+def run_b1_to_b4(transcript, check):
+    workdir = prepare_workdir()
+    session = Session(workdir, transcript)
+    try:
+        session.ask("ads.example.com")
+        session.ask("normal.example.net")
+        t0 = time.monotonic()
+        session.upstream_lines()
+
+        session.note("1 second later, user checks cache content (B3):")
+        time.sleep(max(0.0, t0 + 1.0 - time.monotonic()))
+        lines = session.command("cache")
+        check.add("B3", lines == ["normal.example.net | 198.51.100.7 | 4"], "; ".join(lines))
+
+        session.note("User checks statistics (B1):")
+        lines = session.command("stats")
+        expected = "Total: 2 | AD_BLOCK: 1 | SANCTION: 0 | CACHE: 0 | UPSTREAM: 1 | ERRORS: 0"
+        check.add("B1", lines == [expected], "; ".join(lines))
+
+        session.note('User adds "newad.example.com" to ad_list.txt and types reload (B2):')
+        with open(os.path.join(workdir, "ad_list.txt"), "a", encoding="utf-8") as handle:
+            handle.write("newad.example.com\n")
+        lines = session.command("reload")
+        r, _ = session.ask("newad.example.com")
+        check.add("B2", lines == ["Lists reloaded."] and r.get("Source") == "AD_BLOCK"
+                  and r.get("IP") == "0.0.0.0", "{}; newad.example.com -> {}".format(
+                      "; ".join(lines), r.get("Source")))
+
+        session.note("More requests so that every Source/Status appears in the log (B4):")
+        session.ask("service.example.org")
+        session.ask("normal.example.net")
+        session.ask("missing.example.net")
+        session.ask("bad domain.com")
+        session.ask("")
+        session.note("wait 5 seconds so the cache entry expires, then check cache again (B3):")
+        time.sleep(max(0.0, t0 + 5.2 - time.monotonic()))
+        lines = session.command("cache")
+        check.add("B3b", lines == ["Cache is empty."], "; ".join(lines), "expired entries removed")
+        lines = session.command("stats")
+        expected = "Total: 8 | AD_BLOCK: 2 | SANCTION: 1 | CACHE: 1 | UPSTREAM: 2 | ERRORS: 2"
+        check.add("B1b", lines == [expected], "; ".join(lines))
+        session.exit()
+
+        with open(os.path.join(workdir, "log.txt"), encoding="utf-8") as handle:
+            log_lines = handle.read().splitlines()
+        transcript.append("")
+        transcript.append("[note] Content of log.txt (B4):")
+        transcript.extend(log_lines)
+        sources = [line.split(" | ")[2] for line in log_lines]
+        ok = (len(log_lines) == 8 and all(LOG_LINE.match(line) for line in log_lines)
+              and sources == ["AD_BLOCK", "UPSTREAM", "AD_BLOCK", "SANCTION", "CACHE",
+                              "UPSTREAM", "NONE", "NONE"]
+              and log_lines[-1].endswith("| (empty) | NONE | INVALID_INPUT | - | -"))
+        check.add("B4", ok, "{} log lines (commands not logged)".format(len(log_lines)))
+    finally:
+        session.stop()
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def run_b5(transcript, check):
+    workdir = prepare_workdir({"cache_max_entries": "2"})
+    transcript.append("[note] cache_max_entries=2 in config.txt and Upstream TTL is 30 seconds")
+    transcript.append("[note] (mock started as: python upstream_mock.py --ttl 30)")
+    transcript.append("")
+    session = Session(workdir, transcript, mock_args=["--ttl", "30"])
+    try:
+        for name in ["site1.example.net", "site2.example.net", "site3.example.net"]:
+            session.ask(name)
+            time.sleep(1.0)
+        session.note("Cache had capacity 2, so oldest entry (site1.example.net) was evicted:")
+        lines = session.command("cache")
+        names = [line.split(" | ")[0] for line in lines]
+        check.add("B5", names == ["site2.example.net", "site3.example.net"], "; ".join(lines))
+        r, _ = session.ask("site1.example.net")
+        up = session.upstream_lines()
+        check.add("B5b", r.get("Source") == "UPSTREAM" and len(up) == 4,
+                  "site1.example.net -> {} (Upstream asked again)".format(r.get("Source")))
+        session.exit()
+    finally:
+        session.stop()
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def main():
+    check = Checker()
+    transcript = ["DNS Proxy - bonus features demo (B1-B5, spec section 9.3)",
+                  "Generated by tests/run_bonus_demo.py on {}".format(
+                      time.strftime("%Y-%m-%d %H:%M:%S"))]
+    transcript += header("Run 1: stats (B1), reload (B2), cache (B3), log.txt (B4)")
+    run_b1_to_b4(transcript, check)
+    transcript += header("Run 2: cache capacity with FIFO eviction (B5)")
+    run_b5(transcript, check)
+    transcript += check.summary()
+    text = "\n".join(transcript) + "\n"
+    print(text)
+    path = os.path.join(PROJECT_DIR, "bonus_results.txt")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    print("Written to {}".format(path))
+    return 0 if check.all_passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
