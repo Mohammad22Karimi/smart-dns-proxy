@@ -223,11 +223,3 @@ TTL : 245
 
 > تست‌های واحد `tests/test_dns_wire.py` این بخش را بدون نیاز به اینترنت با یک سرور DNS جعلی محلی (پاسخ A، CNAME+A، NXDOMAIN، SERVFAIL، بسته ناقص، ID اشتباه، حلقه pointer و timeout) بررسی می‌کنند.
 
-## ۱۱. سهم اعضا
-
-جزئیات کامل کامیت‌ها در تاریخچه git موجود است. به‌طور خلاصه:
-
-* **عضو A:** اسکلت پروژه، `domain_utils.py`، `config.py`، `resolver.py`، `dns_proxy.py` (حلقه کنسول و دستورها)، B1 (`stats`)، B2 (`reload`)، B5 (سقف کش)، یکپارچه‌سازی B6 در config و برنامه اصلی، بخش‌های اصلی README.
-* **عضو B:** `upstream_mock.py`، `domain_list.py`، `cache.py`، `upstream.py`، اجراکننده تست‌های پذیرش و `test_results.txt`، B3 (`cache`)، B4 (لاگ)، `dns_wire.py` (بسته باینری DNS در B6)، دموی بخش امتیازی و بخش امتیازی README.
-
-هر دو عضو منطق کلی برنامه (شکل ۱) را می‌شناسند و می‌توانند در جلسه تحویل توضیح دهند.
