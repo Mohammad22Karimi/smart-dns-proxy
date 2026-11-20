@@ -43,7 +43,7 @@ def parse_reply(text):
     return SERVER_ERROR
 
 
-def exchange_udp(payload, server, timeout):
+def exchange_udp(payload, server, timeout, accept=None):
     """Send one datagram to *server* and return the first reply from it.
 
     Returns None on timeout or socket error. Exactly one send, no retries.
@@ -53,6 +53,8 @@ def exchange_udp(payload, server, timeout):
     configured timeout, the same on every operating system.
     A fresh socket is used per request, so a late reply to an earlier
     (timed-out) request can never be mistaken for the current answer.
+    *accept(data)* may reject packets that are not the expected answer
+    (used by the binary DNS client to check the transaction ID).
     """
     deadline = time.monotonic() + timeout
     try:
@@ -68,7 +70,8 @@ def exchange_udp(payload, server, timeout):
                 except ConnectionResetError:
                     continue
                 if sender[0] == server[0] and sender[1] == server[1]:
-                    return data
+                    if accept is None or accept(data):
+                        return data
     except socket.timeout:
         return None
     except OSError:
