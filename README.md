@@ -1,13 +1,20 @@
 # DNS Proxy هوشمند — پروژه فاز اول درس شبکه‌های کامپیوتری
 
+![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20%28Stdlib%20Only%29-059669?style=flat-square)
+![RFC 1035 DNS](https://img.shields.io/badge/Protocol-RFC%201035%20DNS-1D4ED8?style=flat-square)
+![Tests Passing](https://img.shields.io/badge/Tests-60%20Passing-16A34A?style=flat-square)
+
 دانشگاه اصفهان، دانشکده مهندسی کامپیوتر — نیم‌سال پاییز ۱۴۰۵
 
-یک برنامه کنسولی که نام دامنه را از کاربر می‌گیرد و طبق ترتیب ثابت شکل ۱ صورت پروژه تصمیم می‌گیرد:
+یک برنامه کنسولی (به همراه رابط کاربری وب محلی بدون وابستگی خارجی) که نام دامنه را از کاربر می‌گیرد و طبق ترتیب ثابت شکل ۱ صورت پروژه تصمیم می‌گیرد:
 
 1. دامنه‌های **فهرست تبلیغاتی** → `sinkhole_ip` (منبع `AD_BLOCK`)
 2. دامنه‌های **فهرست تحریم** → `proxy_ip` (منبع `SANCTION`)
 3. پاسخ معتبر در **کش محلی** → IP ذخیره‌شده با TTL باقی‌مانده (منبع `CACHE`)
 4. بقیه → پرسیدن از **Upstream** روی UDP (منبع `UPSTREAM`) و ذخیره پاسخ OK در کش
+
+![نمای کلی رابط کاربری وب محلی Smart DNS Proxy](docs/screenshots/dashboard-overview.png)
 
 | اعضای تیم | سهم |
 |---|---|
@@ -58,6 +65,7 @@ Bye.
 
 ```text
 dns_proxy.py              برنامه اصلی (حلقه کنسول + دستورهای کنترلی)
+web_ui.py                 رابط کاربری وب محلی (ThreadingHTTPServer + SPA، بدون وابستگی خارجی)
 upstream_mock.py          Upstream شبیه‌ساز (پروتکل متنی روی UDP، پورت 5354)
 config.txt                فایل پیکربندی
 ad_list.txt               فهرست تبلیغاتی
@@ -74,8 +82,10 @@ dnsproxy/
     stats.py              آمار درخواست‌ها (B1)
     request_log.py        فایل لاگ (B4)
     dns_wire.py           ساخت/تجزیه بسته باینری DNS (B6)
-tests/                    تست‌های واحد + اجراکننده تست‌های پذیرش
+tests/                    تست‌های واحد (از جمله test_web_ui.py) + اجراکننده تست‌های پذیرش
 examples/                 نمونه config برای B5 و B6
+docs/
+    screenshots/          تصاویر زنده رابط کاربری وب محلی (Web UI)
 ```
 
 ## ۴. پیکربندی (`config.txt`)
@@ -164,7 +174,7 @@ Upstream -> Proxy : OK 198.51.100.7 5          یا          NOT_FOUND
 ## ۸. تست‌ها
 
 ```bash
-# تست‌های واحد (55 تست؛ شامل T1..T13 بدون شبکه و بدون انتظار)
+# تست‌های واحد (60 تست: 55 تست هسته شامل T1..T13 بدون شبکه + 5 تست Web UI)
 python -m unittest discover -s tests -t .
 
 # تست‌های پذیرش T1..T13 با اجرای واقعی هر دو برنامه (حدود ۱۵ ثانیه)
@@ -222,4 +232,43 @@ TTL : 245
 ```
 
 > تست‌های واحد `tests/test_dns_wire.py` این بخش را بدون نیاز به اینترنت با یک سرور DNS جعلی محلی (پاسخ A، CNAME+A، NXDOMAIN، SERVFAIL، بسته ناقص، ID اشتباه، حلقه pointer و timeout) بررسی می‌کنند.
+
+---
+
+## ۱۱. رابط کاربری وب محلی (Web UI)
+
+علاوه بر نسخه کنسولی اصلی (`dns_proxy.py`)، یک نقطه ورود جداگانه به نام `web_ui.py` برای مشاهده و آزمایش دیداری پروژه در مرورگر پیاده‌سازی شده است. این رابط کاربری **بدون هیچ وابستگی بیرونی** (فقط با `http.server.ThreadingHTTPServer` استاندارد پایتون و HTML/CSS/JS خالص) اجرا می‌شود و مستقیماً از کلاس‌های موجود در `dnsproxy/` (`load_config`، `DomainList`، `DnsCache`، `Resolver`، `Stats`، `RequestLog`، `query_text_upstream` و `query_real_dns`) استفاده می‌کند؛ بنابراین دقیقاً همان خط لوله تصمیم‌گیری ۶ مرحله‌ای را طی کرده و همه درخواست‌ها را در `log.txt` ثبت می‌کند، بدون اینکه کوچک‌ترین تغییری در منطق هسته یا رفتار برنامه کنسولی ایجاد شود.
+
+### اجرای رابط کاربری وب
+
+**کنسول ۱ — Upstream شبیه‌ساز** (استفاده از `--ttl 30` کمک می‌کند ورودی‌های کش مدت بیشتری در جدول قابل مشاهده باشند):
+
+```bash
+python upstream_mock.py --ttl 30
+```
+
+**کنسول ۲ — سرور رابط کاربری وب:**
+
+```bash
+python web_ui.py
+```
+
+سپس آدرس `http://127.0.0.1:8080` را در مرورگر باز کنید. در صورت نیاز می‌توانید آدرس، پورت یا فایل پیکربندی را با آرگومان‌های اختیاری تغییر دهید:
+
+```bash
+python web_ui.py --host 127.0.0.1 --port 8080 --config config.txt
+```
+
+### امکانات کلیدی رابط کاربری
+
+* **نوار استعلام دامنه و نمایشگر خط لوله ۶ مرحله‌ای:** ورودی دامنه به همراه دکمه‌های تست سریع (`ads.example.com`، `service.example.org`، `normal.example.net`، `missing.example.net`، `both.example.com` و `invalid..domain`) که خروجی ۵ خطی (`Domain`، `Source`، `Status`، `IP`، `TTL`) را با برچسب‌های رنگی و مرحله تصمیم‌گیرنده در خط لوله نمایش می‌دهد.
+* **نوار وضعیت پیکربندی:** نمایش زنده آدرس و پورت Upstream، وضعیت روشن/خاموش بودن `cache_enabled` و `real_dns_enabled`، و در صورت تنظیم، مقدار `cache_max_entries`.
+* **پنل آمار زنده (B1) و جدول کش با شمارش معکوس TTL (B3):** نمایش کارت‌های `Total`، `AD_BLOCK`، `SANCTION`، `CACHE`، `UPSTREAM` و `ERRORS` همراه با جدول ورودی‌های معتبر کش (`domain | ip | remaining TTL`) و پاک‌سازی خودکار پس از پایان TTL.
+
+![پنل آمار زنده و جدول کش TTL در رابط کاربری وب](docs/screenshots/cache-and-stats.png)
+
+* **پنل فهرست‌ها با بارگذاری مجدد زنده (B2) و نمایشگر لاگ درخواست‌ها (B4):** مشاهده دامنه‌های فعال `ad_list.txt` و `sanction_list.txt` همراه با دکمه `Reload Lists` برای خواندن مجدد فایل‌ها بدون ری‌استارت سرور، و جدول آخرین خطوط ثبت‌شده در `log.txt`.
+
+![پنل فهرست‌های دامنه با قابلیت Reload و نمایشگر لاگ درخواست‌ها](docs/screenshots/lists-and-logs.png)
+
 
